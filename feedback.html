@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Feedback Form</title>
+
+  <link href="https://fonts.googleapis.com/css?family=Montserrat" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+
+  <style>
+    body {
+      background-color: #334;
+      color: white;
+      font-family: 'Montserrat', sans-serif;
+    }
+    .fb-form {
+      width: 300px;
+      margin: 50px auto;
+    }
+    .fb-form h2 {
+      text-align: center;
+    }
+    .fb-form input, .fb-form textarea {
+      margin: 10px 0;
+      width: 100%;
+      padding: 8px;
+      border-radius: 4px;
+      border: none;
+    }
+    .fb-form input[type="submit"] {
+      background: #007bff;
+      color: white;
+      cursor: pointer;
+    }
+    .rating {
+      text-align: center;
+      margin: 15px 0;
+    }
+    .rating .fa-star {
+      font-size: 2em;
+      cursor: pointer;
+      margin: 0 5px;
+      color: #888;
+    }
+    .rating .fa-star.active-rating {
+      color: yellow;
+    }
+  </style>
+</head>
+<body>
+
+  <div class="fb-form">
+    <form id="feedbackForm">
+      <h2>Tell us what you think</h2>
+      <input type="text" name="name" placeholder="Name" required />
+      <input type="email" name="email" placeholder="Email" required />
+      <textarea name="comment" placeholder="Tell us what you think" required></textarea>
+      
+      <div class="rating">
+        <i class="fa fa-star" data-value="1"></i>
+        <i class="fa fa-star" data-value="2"></i>
+        <i class="fa fa-star" data-value="3"></i>
+        <i class="fa fa-star" data-value="4"></i>
+        <i class="fa fa-star" data-value="5"></i>
+      </div>
+      
+      <input type="hidden" name="rating" id="rating-value" value="0" />
+      <input type="submit" value="Submit" />
+    </form>
+  </div>
+
+  <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+  <script>
+    $('.rating .fa-star').click(function() {
+      $('.rating .fa-star').removeClass('active-rating');
+      $(this).addClass('active-rating');
+      $(this).prevAll().addClass('active-rating');
+      $('#rating-value').val($(this).data('value'));
+    });
+
+    $('#feedbackForm').on('submit', function(e) {
+      e.preventDefault();
+      const formData = $(this).serialize();
+      fetch('/submit-feedback', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: formData
+      })
+      .then(res => res.json())
+      .then(data => alert(data.message))
+      .catch(err => alert("Error: " + err));
+    });
+  </script>
+
+  <script>
+    const express = require('express');
+const bodyParser = require('body-parser');
+const { Pool } = require('pg');
+const cors = require('cors');
+
+const app = express();
+app.use(bodyParser.urlencoded({ extended: true }));
+app.use(bodyParser.json());
+app.use(cors());
+
+// PostgreSQL connection
+const pool = new Pool({
+  user: 'postgres',
+  host: 'localhost',
+  database: 'mathverse',
+  password: 'mathrid@123',
+  port: 5432,
+});
+
+// Create table if not exists
+pool.query(`
+  CREATE TABLE IF NOT EXISTS feedback (
+    id SERIAL PRIMARY KEY,
+    name VARCHAR(100),
+    email VARCHAR(100),
+    comment TEXT,
+    rating INT,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+  )
+`);
+
+// API route
+app.post('/submit-feedback', async (req, res) => {
+  const { name, email, comment, rating } = req.body;
+  try {
+    await pool.query(
+      'INSERT INTO feedback (name, email, comment, rating) VALUES ($1, $2, $3, $4)',
+      [name, email, comment, rating]
+    );
+    res.json({ message: 'Feedback submitted successfully!' });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ message: 'Error saving feedback' });
+  }
+});
+
+app.listen(3000, () => {
+  console.log('Server running on http://localhost:3000');
+});
+
+  </script>
+
+</body>
+</html>
